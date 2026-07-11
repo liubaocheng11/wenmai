@@ -163,4 +163,15 @@ describe('WritingEngine', () => {
     expect(t.manuscript.listRevisions(t.chapter.id, s.id)).toEqual(['rev-1']);
     expect(t.commands.listPending(t.projectId)).toHaveLength(0);
   });
+
+  it('run 遇未知类型指令不死循环（消费掉继续）', async () => {
+    const t = setup(); cleanup.push(t.root);
+    t.outline.addScene({ chapterId: t.chapter.id, order: 1, title: 's1', beat: '', characterIds: [], location: '', goal: '' });
+    // 直接塞一条未知类型的指令（绕过 CommandRepo 的类型约束）
+    t.commands.enqueue(t.projectId, { source: 'cli', type: 'resume' as unknown as 'pause', payload: {} });
+
+    const summary = await t.engine.run(t.projectId); // 不应挂起
+    expect(summary.scenesWritten).toBe(1); // 未知指令被消费后照常写场景
+    expect(t.commands.listPending(t.projectId)).toHaveLength(0);
+  });
 });

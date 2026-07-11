@@ -104,7 +104,7 @@ export class WritingEngine {
       '请基于修改要求重写这一场景的正文（只输出正文）。';
     const result = await llm.generate({ system: ctx.system, prompt });
     const revisionId = manuscript.writeRevision(scene.chapterId, sceneId, result.text);
-    runState.recordScene(projectId, result.usage);
+    runState.recordRevision(projectId, result.usage);
     return { revisionId, text: result.text };
   }
 
@@ -115,16 +115,23 @@ export class WritingEngine {
     while ((cmd = commands.nextPending(projectId))) {
       if (cmd.type === 'directive') {
         if (cmd.payload.text) runState.addDirective(projectId, cmd.payload.text);
+        else console.warn(`[steer] 跳过空 directive 指令 ${cmd.id}`);
         commands.markConsumed(cmd.id);
       } else if (cmd.type === 'revise') {
         if (cmd.payload.sceneId && cmd.payload.instruction) {
           await this.reviseScene(projectId, cmd.payload.sceneId, cmd.payload.instruction);
+        } else {
+          console.warn(`[steer] 跳过畸形 revise 指令 ${cmd.id}（缺 sceneId 或 instruction）`);
         }
         commands.markConsumed(cmd.id);
       } else if (cmd.type === 'pause') {
         commands.markConsumed(cmd.id);
         runState.setStatus(projectId, 'paused');
         return true;
+      } else {
+        // 未知类型：消费掉以避免死循环（P5 常驻时尤其重要）
+        console.warn(`[steer] 跳过未知指令类型 ${JSON.stringify(cmd.type)} ${cmd.id}`);
+        commands.markConsumed(cmd.id);
       }
     }
     return false;

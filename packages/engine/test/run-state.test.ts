@@ -33,6 +33,16 @@ describe('RunStateRepo', () => {
     expect(repo.get('p1').directives).toEqual([]);
   });
 
+  it('recordRevision 只加 token 不加场景数', () => {
+    const repo = new RunStateRepo(openDb());
+    repo.recordScene('p1', { inputTokens: 10, outputTokens: 20 });
+    repo.recordRevision('p1', { inputTokens: 5, outputTokens: 7 });
+    const rs = repo.get('p1');
+    expect(rs.scenesWritten).toBe(1); // 修订不增场景数
+    expect(rs.inputTokens).toBe(15);
+    expect(rs.outputTokens).toBe(27);
+  });
+
   it('addDirective 追加并持久化，getDirectives 取回', () => {
     const repo = new RunStateRepo(openDb());
     repo.addDirective('p1', '整体基调转暗');

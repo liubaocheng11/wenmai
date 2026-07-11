@@ -43,8 +43,9 @@ export class RunStateRepo {
     // 兼容 P2/P3 已建的旧 run_state 表：补列（重复添加会抛错，吞掉）
     try {
       this.db.exec(`ALTER TABLE run_state ADD COLUMN directives TEXT NOT NULL DEFAULT '[]'`);
-    } catch {
-      /* 列已存在 */
+    } catch (e: unknown) {
+      // 仅吞"列已存在"，其它错误(锁库/磁盘满/语法)应暴露
+      if (!(e instanceof Error) || !e.message.includes('duplicate column name')) throw e;
     }
   }
 
@@ -75,6 +76,20 @@ export class RunStateRepo {
         `UPDATE run_state
          SET scenes_written = scenes_written + 1,
              input_tokens = input_tokens + ?,
+             output_tokens = output_tokens + ?,
+             updated_at = ?
+         WHERE project_id = ?`
+      )
+      .run(usage.inputTokens, usage.outputTokens, Date.now(), projectId);
+  }
+
+  /** 记一次修订：只累加 token，不增加 scenes_written */
+  recordRevision(projectId: string, usage: { inputTokens: number; outputTokens: number }): void {
+    this.get(projectId);
+    this.db
+      .prepare(
+        `UPDATE run_state
+         SET input_tokens = input_tokens + ?,
              output_tokens = output_tokens + ?,
              updated_at = ?
          WHERE project_id = ?`
