@@ -7,6 +7,8 @@ export interface SceneContextInput {
   priorSummaries: string[];
   /** RAG 检索到的参考文本（可选） */
   references?: string;
+  /** 活跃的全局导向指令（可选） */
+  directives?: string[];
 }
 
 export interface SceneContext {
@@ -29,6 +31,11 @@ export function assembleSceneContext(input: SceneContextInput): SceneContext {
   if (priorSummaries.length > 0) {
     parts.push('【前情提要】');
     priorSummaries.forEach((s, i) => parts.push(`${i + 1}. ${s}`));
+    parts.push('');
+  }
+  if (input.directives && input.directives.length > 0) {
+    parts.push('【全局导向】（贯穿全篇，务必遵守）');
+    input.directives.forEach((d, i) => parts.push(`${i + 1}. ${d}`));
     parts.push('');
   }
   parts.push('【本场景】');

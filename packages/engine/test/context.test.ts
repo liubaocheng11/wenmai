@@ -58,4 +58,18 @@ describe('assembleSceneContext', () => {
     const { prompt } = assembleSceneContext({ project, scene, priorSummaries: [], references: '' });
     expect(prompt).not.toContain('【参考素材】');
   });
+
+  it('传入 directives 时 prompt 追加导向段', () => {
+    const { prompt } = assembleSceneContext({
+      project, scene, priorSummaries: [], directives: ['整体基调转暗', '放慢节奏'],
+    });
+    expect(prompt).toContain('【全局导向】');
+    expect(prompt).toContain('整体基调转暗');
+    expect(prompt).toContain('放慢节奏');
+  });
+
+  it('directives 为空数组时不追加导向段', () => {
+    const { prompt } = assembleSceneContext({ project, scene, priorSummaries: [], directives: [] });
+    expect(prompt).not.toContain('【全局导向】');
+  });
 });
