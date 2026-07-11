@@ -87,4 +87,19 @@ describe('WritingEngine', () => {
     expect(summary.scenesWritten).toBe(1);
     expect(t.outline.getScene(s.id)!.status).toBe('written');
   });
+
+  it('run 中途 generate 抛错时 finally 仍把运行态复位为 idle', async () => {
+    const t = setup(); cleanup.push(t.root);
+    t.outline.addScene({ chapterId: t.chapter.id, order: 1, title: 's1', beat: '', characterIds: [], location: '', goal: '' });
+    // 用一个必抛错的 llm 替换引擎依赖
+    const boomEngine = new WritingEngine({
+      db: t.db, projects: t.projects, outline: t.outline, manuscript: t.manuscript, runState: t.runState,
+      llm: {
+        async generate() { throw new Error('boom'); },
+        async summarize() { return ''; },
+      },
+    });
+    await expect(boomEngine.run(t.projectId)).rejects.toThrow('boom');
+    expect(t.runState.get(t.projectId).status).toBe('idle');
+  });
 });

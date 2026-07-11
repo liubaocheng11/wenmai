@@ -42,8 +42,10 @@ export class AnthropicLlmClient implements LlmClient {
       messages: [{ role: 'user', content: req.prompt }],
     });
     const msg = await stream.finalMessage();
+    const text = textOf(msg.content);
+    if (!text) throw new Error('Claude 生成返回空正文（响应中无 TextBlock）');
     return {
-      text: textOf(msg.content),
+      text,
       usage: { inputTokens: msg.usage.input_tokens, outputTokens: msg.usage.output_tokens },
     };
   }
@@ -55,6 +57,8 @@ export class AnthropicLlmClient implements LlmClient {
       system: '你是小说编辑。用一到两句中文概括这个场景发生了什么，只输出概括本身，不要前言或解释。',
       messages: [{ role: 'user', content: sceneText }],
     });
-    return textOf(msg.content).trim();
+    const summary = textOf(msg.content).trim();
+    if (!summary) throw new Error('摘要生成返回空文本');
+    return summary;
   }
 }

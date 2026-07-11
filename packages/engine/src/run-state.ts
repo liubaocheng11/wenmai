@@ -1,5 +1,6 @@
 import type { DB } from '@wenmai/core';
 
+// 'paused' 预留给 P4 操舵（暂停/恢复指令），P2 引擎循环尚未设置它
 export type RunStatus = 'idle' | 'running' | 'paused';
 
 export interface RunState {

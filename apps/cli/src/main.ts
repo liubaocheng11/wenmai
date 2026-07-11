@@ -83,10 +83,9 @@ async function main() {
 
   if (cmd === 'write') {
     const ctx = open(dataDir);
-    const project = ctx.projects; // 取第一个项目
     const row = ctx.db.prepare(`SELECT id FROM projects ORDER BY created_at LIMIT 1`).get() as { id: string } | undefined;
     if (!row) throw new Error('还没有项目，请先 import-outline');
-    const engine = new WritingEngine({ ...ctx, projects: project, llm: new AnthropicLlmClient() });
+    const engine = new WritingEngine({ ...ctx, llm: new AnthropicLlmClient() });
     const max = args.max ? Number(args.max) : undefined;
     console.log(`开始写作（项目 ${row.id}${max ? `，最多 ${max} 场景` : ''}）…`);
     const summary = await engine.run(row.id, { maxScenes: max });
