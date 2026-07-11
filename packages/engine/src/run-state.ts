@@ -1,0 +1,74 @@
+import type { DB } from '@wenmai/core';
+
+export type RunStatus = 'idle' | 'running' | 'paused';
+
+export interface RunState {
+  projectId: string;
+  status: RunStatus;
+  scenesWritten: number;
+  inputTokens: number;
+  outputTokens: number;
+  updatedAt: number;
+}
+
+const SCHEMA = `
+CREATE TABLE IF NOT EXISTS run_state (
+  project_id TEXT PRIMARY KEY,
+  status TEXT NOT NULL DEFAULT 'idle',
+  scenes_written INTEGER NOT NULL DEFAULT 0,
+  input_tokens INTEGER NOT NULL DEFAULT 0,
+  output_tokens INTEGER NOT NULL DEFAULT 0,
+  updated_at INTEGER NOT NULL DEFAULT 0
+);
+`;
+
+function rowToRunState(r: any): RunState {
+  return {
+    projectId: r.project_id,
+    status: r.status,
+    scenesWritten: r.scenes_written,
+    inputTokens: r.input_tokens,
+    outputTokens: r.output_tokens,
+    updatedAt: r.updated_at,
+  };
+}
+
+export class RunStateRepo {
+  constructor(private db: DB) {
+    this.db.exec(SCHEMA);
+  }
+
+  /** 取运行态；不存在则惰性建默认行并返回 */
+  get(projectId: string): RunState {
+    const row = this.db.prepare(`SELECT * FROM run_state WHERE project_id = ?`).get(projectId);
+    if (row) return rowToRunState(row);
+    this.db
+      .prepare(`INSERT INTO run_state (project_id, updated_at) VALUES (?, ?)`)
+      .run(projectId, Date.now());
+    return rowToRunState(
+      this.db.prepare(`SELECT * FROM run_state WHERE project_id = ?`).get(projectId)
+    );
+  }
+
+  setStatus(projectId: string, status: RunStatus): void {
+    this.get(projectId); // 确保行存在
+    this.db
+      .prepare(`UPDATE run_state SET status = ?, updated_at = ? WHERE project_id = ?`)
+      .run(status, Date.now(), projectId);
+  }
+
+  /** 记一个已写场景：场景数 +1，累加 token */
+  recordScene(projectId: string, usage: { inputTokens: number; outputTokens: number }): void {
+    this.get(projectId);
+    this.db
+      .prepare(
+        `UPDATE run_state
+         SET scenes_written = scenes_written + 1,
+             input_tokens = input_tokens + ?,
+             output_tokens = output_tokens + ?,
+             updated_at = ?
+         WHERE project_id = ?`
+      )
+      .run(usage.inputTokens, usage.outputTokens, Date.now(), projectId);
+  }
+}
