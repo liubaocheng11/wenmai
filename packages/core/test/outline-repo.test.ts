@@ -79,4 +79,14 @@ describe('OutlineRepo', () => {
     expect(outline.getScene(s1.id)!.status).toBe('unwritten');
     expect(outline.getScene(s2.id)!.status).toBe('written'); // 不动已写的
   });
+
+  it('recoverRevising 把 revising 场景复位为 written', () => {
+    const { outline, projectId } = seed();
+    const a = outline.addAct({ projectId, order: 1, title: '' });
+    const c = outline.addChapter({ actId: a.id, order: 1, title: '' });
+    const s = outline.addScene({ chapterId: c.id, order: 1, title: 's', beat: '', characterIds: [], location: '', goal: '' });
+    outline.setStatus(s.id, 'revising');
+    outline.recoverRevising(projectId);
+    expect(outline.getScene(s.id)!.status).toBe('written');
+  });
 });

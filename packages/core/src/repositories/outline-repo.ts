@@ -68,6 +68,18 @@ export class OutlineRepo {
       .run(projectId);
   }
 
+  /** 把本项目所有 revising 场景复位为 written（修订中断恢复，正本本就完好） */
+  recoverRevising(projectId: string): void {
+    this.db
+      .prepare(
+        `UPDATE scenes SET status = 'written'
+         WHERE status = 'revising' AND chapter_id IN (
+           SELECT c.id FROM chapters c JOIN acts a ON a.id = c.act_id WHERE a.project_id = ?
+         )`
+      )
+      .run(projectId);
+  }
+
   /** 一次性构建大纲树，各级按 ord 升序 */
   getTree(projectId: string): OutlineTree {
     const stmtActs = this.db.prepare(`SELECT * FROM acts WHERE project_id = ? ORDER BY ord`);

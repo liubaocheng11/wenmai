@@ -175,6 +175,23 @@ describe('WritingEngine', () => {
     expect(t.commands.listPending(t.projectId)).toHaveLength(0);
   });
 
+  it('reviseScene 期间置 revising，完成后回到 written', async () => {
+    const t = setup(); cleanup.push(t.root);
+    const s = t.outline.addScene({ chapterId: t.chapter.id, order: 1, title: 's1', beat: '', characterIds: [], location: '', goal: '' });
+    await t.engine.writeNextScene(t.projectId); // 正本 written
+    await t.engine.reviseScene(t.projectId, s.id, '改改');
+    expect(t.outline.getScene(s.id)!.status).toBe('written'); // 完成后回到 written
+  });
+
+  it('recover 复位中断的 revising 场景', async () => {
+    const t = setup(); cleanup.push(t.root);
+    const s = t.outline.addScene({ chapterId: t.chapter.id, order: 1, title: 's1', beat: '', characterIds: [], location: '', goal: '' });
+    await t.engine.writeNextScene(t.projectId);
+    t.outline.setStatus(s.id, 'revising'); // 模拟修订中途崩溃
+    t.engine.recover(t.projectId);
+    expect(t.outline.getScene(s.id)!.status).toBe('written');
+  });
+
   it('run 发出 run_started/scene_started/scene_done/run_finished 事件', async () => {
     const t = setup(); cleanup.push(t.root);
     t.outline.addScene({ chapterId: t.chapter.id, order: 1, title: 's1', beat: '', characterIds: [], location: '', goal: '' });

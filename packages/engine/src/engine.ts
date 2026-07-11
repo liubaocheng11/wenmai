@@ -39,9 +39,10 @@ export class WritingEngine {
     this.deps.emit?.(e);
   }
 
-  /** 把上次中断留下的 generating 场景复位为 unwritten */
+  /** 把上次中断留下的 generating/revising 场景复位 */
   recover(projectId: string): void {
     this.deps.outline.recoverGenerating(projectId);
+    this.deps.outline.recoverRevising(projectId);
   }
 
   /** 收集已写场景的摘要，按全局顺序（作为前情） */
@@ -102,6 +103,7 @@ export class WritingEngine {
     if (!project) throw new Error(`project not found: ${projectId}`);
 
     const current = manuscript.read(scene.chapterId, sceneId) ?? '';
+    outline.setStatus(sceneId, 'revising');
     const ctx = assembleSceneContext({
       project,
       scene,
@@ -113,6 +115,7 @@ export class WritingEngine {
       '请基于修改要求重写这一场景的正文（只输出正文）。';
     const result = await llm.generate({ system: ctx.system, prompt });
     const revisionId = manuscript.writeRevision(scene.chapterId, sceneId, result.text);
+    outline.setStatus(sceneId, 'written');
     runState.recordRevision(projectId, result.usage);
     this.fire({ type: 'revised', projectId, sceneId, revisionId });
     return { revisionId, text: result.text };
