@@ -27,4 +27,17 @@ describe('RunStateRepo', () => {
     expect(rs.inputTokens).toBe(150);
     expect(rs.outputTokens).toBe(280);
   });
+
+  it('directives 默认空数组', () => {
+    const repo = new RunStateRepo(openDb());
+    expect(repo.get('p1').directives).toEqual([]);
+  });
+
+  it('addDirective 追加并持久化，getDirectives 取回', () => {
+    const repo = new RunStateRepo(openDb());
+    repo.addDirective('p1', '整体基调转暗');
+    repo.addDirective('p1', '放慢节奏');
+    expect(repo.getDirectives('p1')).toEqual(['整体基调转暗', '放慢节奏']);
+    expect(repo.get('p1').directives).toEqual(['整体基调转暗', '放慢节奏']);
+  });
 });

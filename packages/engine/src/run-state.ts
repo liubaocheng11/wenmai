@@ -9,6 +9,7 @@ export interface RunState {
   scenesWritten: number;
   inputTokens: number;
   outputTokens: number;
+  directives: string[];
   updatedAt: number;
 }
 
@@ -19,6 +20,7 @@ CREATE TABLE IF NOT EXISTS run_state (
   scenes_written INTEGER NOT NULL DEFAULT 0,
   input_tokens INTEGER NOT NULL DEFAULT 0,
   output_tokens INTEGER NOT NULL DEFAULT 0,
+  directives TEXT NOT NULL DEFAULT '[]',
   updated_at INTEGER NOT NULL DEFAULT 0
 );
 `;
@@ -30,6 +32,7 @@ function rowToRunState(r: any): RunState {
     scenesWritten: r.scenes_written,
     inputTokens: r.input_tokens,
     outputTokens: r.output_tokens,
+    directives: JSON.parse(r.directives ?? '[]'),
     updatedAt: r.updated_at,
   };
 }
@@ -37,6 +40,12 @@ function rowToRunState(r: any): RunState {
 export class RunStateRepo {
   constructor(private db: DB) {
     this.db.exec(SCHEMA);
+    // 兼容 P2/P3 已建的旧 run_state 表：补列（重复添加会抛错，吞掉）
+    try {
+      this.db.exec(`ALTER TABLE run_state ADD COLUMN directives TEXT NOT NULL DEFAULT '[]'`);
+    } catch {
+      /* 列已存在 */
+    }
   }
 
   /** 取运行态；不存在则惰性建默认行并返回 */
@@ -71,5 +80,17 @@ export class RunStateRepo {
          WHERE project_id = ?`
       )
       .run(usage.inputTokens, usage.outputTokens, Date.now(), projectId);
+  }
+
+  addDirective(projectId: string, text: string): void {
+    const cur = this.getDirectives(projectId);
+    cur.push(text);
+    this.db
+      .prepare(`UPDATE run_state SET directives = ?, updated_at = ? WHERE project_id = ?`)
+      .run(JSON.stringify(cur), Date.now(), projectId);
+  }
+
+  getDirectives(projectId: string): string[] {
+    return this.get(projectId).directives;
   }
 }
