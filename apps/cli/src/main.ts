@@ -4,6 +4,9 @@ import {
   openDb, ProjectRepo, OutlineRepo, ManuscriptStore,
 } from '@wenmai/core';
 import { WritingEngine, RunStateRepo, AnthropicLlmClient } from '@wenmai/engine';
+import {
+  Ingestor, RuleClassifier, OllamaEmbedder, LanceVectorStore, RagRetriever,
+} from '@wenmai/rag';
 
 interface OutlineJson {
   project: { title: string; genre?: string; tone?: string; pov?: string; targetWords?: number };
@@ -81,11 +84,31 @@ async function main() {
     return;
   }
 
+  if (cmd === 'ingest') {
+    if (!args.file) throw new Error('缺少 --file <素材.txt>');
+    const ctx = open(dataDir);
+    const row = ctx.db.prepare(`SELECT id FROM projects ORDER BY created_at LIMIT 1`).get() as { id: string } | undefined;
+    if (!row) throw new Error('还没有项目，请先 import-outline');
+    const store = await LanceVectorStore.open(join(dataDir, 'vectors'));
+    const ingestor = new Ingestor({ classifier: new RuleClassifier(), embedder: new OllamaEmbedder(), store });
+    const text = readFileSync(args.file, 'utf8');
+    const n = await ingestor.ingest(row.id, args.file, text);
+    console.log(`已喂养 ${n} 段素材（来源 ${args.file}）。`);
+    return;
+  }
+
   if (cmd === 'write') {
     const ctx = open(dataDir);
     const row = ctx.db.prepare(`SELECT id FROM projects ORDER BY created_at LIMIT 1`).get() as { id: string } | undefined;
     if (!row) throw new Error('还没有项目，请先 import-outline');
-    const engine = new WritingEngine({ ...ctx, llm: new AnthropicLlmClient() });
+    let retriever: RagRetriever | undefined;
+    try {
+      const store = await LanceVectorStore.open(join(dataDir, 'vectors'));
+      retriever = new RagRetriever({ embedder: new OllamaEmbedder(), store }, { topKPerType: 3 });
+    } catch {
+      retriever = undefined; // 没喂养过 / 向量库不可用 → 无参考照常写
+    }
+    const engine = new WritingEngine({ ...ctx, llm: new AnthropicLlmClient(), retriever });
     const max = args.max ? Number(args.max) : undefined;
     console.log(`开始写作（项目 ${row.id}${max ? `，最多 ${max} 场景` : ''}）…`);
     const summary = await engine.run(row.id, { maxScenes: max });
@@ -105,7 +128,7 @@ async function main() {
     return;
   }
 
-  console.log('用法：wenmai <import-outline|write|status> --data <dir> [--file <outline.json>] [--max N]');
+  console.log('用法：wenmai <import-outline|ingest|write|status> --data <dir> [--file <path>] [--max N]');
 }
 
 main().catch((e) => { console.error(e instanceof Error ? e.message : e); process.exitCode = 1; });
