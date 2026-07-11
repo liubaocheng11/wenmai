@@ -1,0 +1,42 @@
+import type { Project, Scene } from '@wenmai/core';
+
+export interface SceneContextInput {
+  project: Project;
+  scene: Scene;
+  /** 已写场景的摘要，按全局顺序 */
+  priorSummaries: string[];
+}
+
+export interface SceneContext {
+  system: string;
+  prompt: string;
+}
+
+export function assembleSceneContext(input: SceneContextInput): SceneContext {
+  const { project, scene, priorSummaries } = input;
+
+  const system = [
+    `你是一位小说家，正在创作长篇小说《${project.title}》。`,
+    `题材：${project.genre || '未指定'}。`,
+    `总基调：${project.tone || '未指定'}。`,
+    `叙事视角：${project.pov || '未指定'}。`,
+    '要求：只输出这一场景的正文，不要前言、解释、标题或任何 meta 说明。保持风格与基调一致。',
+  ].join('\n');
+
+  const parts: string[] = [];
+  if (priorSummaries.length > 0) {
+    parts.push('【前情提要】');
+    priorSummaries.forEach((s, i) => parts.push(`${i + 1}. ${s}`));
+    parts.push('');
+  }
+  parts.push('【本场景】');
+  if (scene.title) parts.push(`标题：${scene.title}`);
+  parts.push(`节拍：${scene.beat || '（未指定）'}`);
+  parts.push(`目标：${scene.goal || '（未指定）'}`);
+  parts.push(`地点：${scene.location || '（未指定）'}`);
+  parts.push(`涉及人物：${scene.characterIds.length ? scene.characterIds.join('、') : '（未指定）'}`);
+  parts.push('');
+  parts.push('请写出这一场景的正文。');
+
+  return { system, prompt: parts.join('\n') };
+}
