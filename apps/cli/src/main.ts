@@ -103,10 +103,13 @@ async function main() {
     if (!row) throw new Error('还没有项目，请先 import-outline');
     let retriever: RagRetriever | undefined;
     try {
+      const embedder = new OllamaEmbedder();
+      await embedder.embed(['probe']); // 探测 Ollama 是否可用（不可用则降级）
       const store = await LanceVectorStore.open(join(dataDir, 'vectors'));
-      retriever = new RagRetriever({ embedder: new OllamaEmbedder(), store }, { topKPerType: 3 });
+      retriever = new RagRetriever({ embedder, store }, { topKPerType: 3 });
     } catch {
-      retriever = undefined; // 没喂养过 / 向量库不可用 → 无参考照常写
+      retriever = undefined;
+      console.log('（提示：RAG 检索不可用——Ollama 或向量库未就绪，将无参考素材直接写作）');
     }
     const engine = new WritingEngine({ ...ctx, llm: new AnthropicLlmClient(), retriever });
     const max = args.max ? Number(args.max) : undefined;

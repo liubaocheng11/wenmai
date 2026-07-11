@@ -9,16 +9,25 @@ import type { SearchOptions, VectorStore } from './store.js';
 export class LanceVectorStore implements VectorStore {
   private constructor(private table: lancedb.Table) {}
 
-  /** 打开/创建落盘于 dir 的向量库表 */
-  static async open(dir: string, tableName = 'chunks'): Promise<LanceVectorStore> {
+  /** 打开/创建落盘于 dir 的向量库表。vectorDim 必须与 embedder 输出维度一致（bge-m3=1024）。 */
+  static async open(
+    dir: string,
+    opts: { tableName?: string; vectorDim?: number } = {}
+  ): Promise<LanceVectorStore> {
+    const tableName = opts.tableName ?? 'chunks';
+    const vectorDim = opts.vectorDim ?? 1024; // bge-m3 输出 1024 维
     const db = await lancedb.connect(dir);
     const names = await db.tableNames();
     let table: lancedb.Table;
     if (names.includes(tableName)) {
       table = await db.openTable(tableName);
     } else {
+      // 用一条占位行确定 schema（向量维度由 vectorDim 决定），然后删掉
       table = await db.createTable(tableName, [
-        { id: '__seed__', project_id: '', source: '', type: 'generic', text: '', vector: [0] },
+        {
+          id: '__seed__', project_id: '', source: '', type: 'generic', text: '',
+          vector: Array.from({ length: vectorDim }, () => 0),
+        },
       ]);
       await table.delete("id = '__seed__'");
     }
