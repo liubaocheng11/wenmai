@@ -46,6 +46,7 @@ export function openDb(path = ':memory:'): DB {
   const db = new Database(path);
   db.pragma('journal_mode = WAL');
   db.pragma('foreign_keys = ON');
+  db.pragma('busy_timeout = 5000'); // 跨进程(worker+cli)并发写时等锁而非直接失败
   db.exec(SCHEMA);
   return db;
 }

@@ -174,4 +174,22 @@ describe('WritingEngine', () => {
     expect(summary.scenesWritten).toBe(1); // 未知指令被消费后照常写场景
     expect(t.commands.listPending(t.projectId)).toHaveLength(0);
   });
+
+  it('run 发出 run_started/scene_started/scene_done/run_finished 事件', async () => {
+    const t = setup(); cleanup.push(t.root);
+    t.outline.addScene({ chapterId: t.chapter.id, order: 1, title: 's1', beat: '', characterIds: [], location: '', goal: '' });
+    const events: any[] = [];
+    const engine = new WritingEngine({
+      db: t.db, projects: t.projects, outline: t.outline, manuscript: t.manuscript,
+      runState: t.runState, commands: t.commands, llm: t.llm,
+      emit: (e: any) => events.push(e),
+    });
+    await engine.run(t.projectId);
+    const types = events.map((e) => e.type);
+    expect(types).toContain('run_started');
+    expect(types).toContain('scene_started');
+    expect(types).toContain('scene_done');
+    expect(types).toContain('run_finished');
+    expect(events.find((e) => e.type === 'run_finished').scenesWritten).toBe(1);
+  });
 });

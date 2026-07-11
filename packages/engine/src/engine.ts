@@ -6,6 +6,7 @@ import type { RunStateRepo } from './run-state.js';
 import type { SceneRetriever } from './retriever-port.js';
 import type { CommandRepo, Command } from './command.js';
 import { assembleSceneContext } from './context.js';
+import type { EngineEvent } from './events.js';
 
 export interface EngineDeps {
   db: DB;
@@ -18,6 +19,8 @@ export interface EngineDeps {
   llm: LlmClient;
   /** 可选：RAG 检索端口。注入后，每个场景生成前拉取参考素材。 */
   retriever?: SceneRetriever;
+  /** 可选：事件汇。设置后引擎在关键点发出 EngineEvent。 */
+  emit?: (e: EngineEvent) => void;
 }
 
 export interface RunOptions {
@@ -31,6 +34,10 @@ export interface RunSummary {
 
 export class WritingEngine {
   constructor(private deps: EngineDeps) {}
+
+  private fire(e: EngineEvent): void {
+    this.deps.emit?.(e);
+  }
 
   /** 把上次中断留下的 generating 场景复位为 unwritten */
   recover(projectId: string): void {
@@ -58,6 +65,7 @@ export class WritingEngine {
     if (!project) throw new Error(`project not found: ${projectId}`);
 
     outline.setStatus(scene.id, 'generating');
+    this.fire({ type: 'scene_started', projectId, sceneId: scene.id, title: scene.title });
 
     const references = this.deps.retriever
       ? await this.deps.retriever.retrieve(projectId, scene)
@@ -76,6 +84,7 @@ export class WritingEngine {
     outline.setSummary(scene.id, summary);
     outline.setStatus(scene.id, 'written');
     runState.recordScene(projectId, result.usage);
+    this.fire({ type: 'scene_done', projectId, sceneId: scene.id, usage: result.usage });
 
     return { sceneId: scene.id, text: result.text };
   }
@@ -105,6 +114,7 @@ export class WritingEngine {
     const result = await llm.generate({ system: ctx.system, prompt });
     const revisionId = manuscript.writeRevision(scene.chapterId, sceneId, result.text);
     runState.recordRevision(projectId, result.usage);
+    this.fire({ type: 'revised', projectId, sceneId, revisionId });
     return { revisionId, text: result.text };
   }
 
@@ -114,8 +124,10 @@ export class WritingEngine {
     let cmd: Command | undefined;
     while ((cmd = commands.nextPending(projectId))) {
       if (cmd.type === 'directive') {
-        if (cmd.payload.text) runState.addDirective(projectId, cmd.payload.text);
-        else console.warn(`[steer] 跳过空 directive 指令 ${cmd.id}`);
+        if (cmd.payload.text) {
+          runState.addDirective(projectId, cmd.payload.text);
+          this.fire({ type: 'directive_applied', projectId, text: cmd.payload.text });
+        } else console.warn(`[steer] 跳过空 directive 指令 ${cmd.id}`);
         commands.markConsumed(cmd.id);
       } else if (cmd.type === 'revise') {
         if (cmd.payload.sceneId && cmd.payload.instruction) {
@@ -127,6 +139,7 @@ export class WritingEngine {
       } else if (cmd.type === 'pause') {
         commands.markConsumed(cmd.id);
         runState.setStatus(projectId, 'paused');
+        this.fire({ type: 'paused', projectId });
         return true;
       } else {
         // 未知类型：消费掉以避免死循环（P5 常驻时尤其重要）
@@ -142,6 +155,7 @@ export class WritingEngine {
     const { runState } = this.deps;
     this.recover(projectId);
     runState.setStatus(projectId, 'running');
+    this.fire({ type: 'run_started', projectId });
     let scenesWritten = 0;
     try {
       while (opts.maxScenes === undefined || scenesWritten < opts.maxScenes) {
@@ -156,6 +170,7 @@ export class WritingEngine {
         runState.setStatus(projectId, 'idle');
       }
     }
+    this.fire({ type: 'run_finished', projectId, scenesWritten });
     return { scenesWritten };
   }
 }
