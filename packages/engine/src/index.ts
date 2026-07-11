@@ -10,3 +10,7 @@ export type { EngineDeps, RunOptions, RunSummary } from './engine.js';
 export type { SceneRetriever } from './retriever-port.js';
 export { CommandRepo } from './command.js';
 export type { Command, CommandType, CommandPayload, NewCommand } from './command.js';
+export { EventBus } from './events.js';
+export type { EngineEvent, EngineEventListener } from './events.js';
+export { WorkerController } from './worker-controller.js';
+export type { ControllerStatus } from './worker-controller.js';
