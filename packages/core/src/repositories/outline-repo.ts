@@ -47,33 +47,29 @@ export class OutlineRepo {
   }
 
   setStatus(sceneId: string, status: SceneStatus): void {
-    this.db.prepare(`UPDATE scenes SET status = ? WHERE id = ?`).run(status, sceneId);
+    const r = this.db.prepare(`UPDATE scenes SET status = ? WHERE id = ?`).run(status, sceneId);
+    if (r.changes === 0) throw new Error(`scene not found: ${sceneId}`);
   }
 
   setSummary(sceneId: string, summary: string): void {
-    this.db.prepare(`UPDATE scenes SET summary = ? WHERE id = ?`).run(summary, sceneId);
+    const r = this.db.prepare(`UPDATE scenes SET summary = ? WHERE id = ?`).run(summary, sceneId);
+    if (r.changes === 0) throw new Error(`scene not found: ${sceneId}`);
   }
 
   /** 一次性构建大纲树，各级按 ord 升序 */
   getTree(projectId: string): OutlineTree {
-    const acts = this.db
-      .prepare(`SELECT * FROM acts WHERE project_id = ? ORDER BY ord`)
-      .all(projectId)
-      .map(rowToAct);
+    const stmtActs = this.db.prepare(`SELECT * FROM acts WHERE project_id = ? ORDER BY ord`);
+    const stmtChapters = this.db.prepare(`SELECT * FROM chapters WHERE act_id = ? ORDER BY ord`);
+    const stmtScenes = this.db.prepare(`SELECT * FROM scenes WHERE chapter_id = ? ORDER BY ord`);
+    const acts = stmtActs.all(projectId).map(rowToAct);
     return {
       acts: acts.map((act) => {
-        const chapters = this.db
-          .prepare(`SELECT * FROM chapters WHERE act_id = ? ORDER BY ord`)
-          .all(act.id)
-          .map(rowToChapter);
+        const chapters = stmtChapters.all(act.id).map(rowToChapter);
         return {
           ...act,
           chapters: chapters.map((ch) => ({
             ...ch,
-            scenes: this.db
-              .prepare(`SELECT * FROM scenes WHERE chapter_id = ? ORDER BY ord`)
-              .all(ch.id)
-              .map(rowToScene),
+            scenes: stmtScenes.all(ch.id).map(rowToScene),
           })),
         };
       }),

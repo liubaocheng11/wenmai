@@ -55,4 +55,14 @@ describe('OutlineRepo', () => {
     outline.setSummary(s.id, '本场景摘要');
     expect(outline.getScene(s.id)?.summary).toBe('本场景摘要');
   });
+
+  it('setStatus 对不存在的场景抛错', () => {
+    const { outline } = seed();
+    expect(() => outline.setStatus('missing', 'written')).toThrow(/scene not found/);
+  });
+
+  it('setSummary 对不存在的场景抛错', () => {
+    const { outline } = seed();
+    expect(() => outline.setSummary('missing', 'x')).toThrow(/scene not found/);
+  });
 });
