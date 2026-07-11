@@ -1,0 +1,14 @@
+{
+  "name": "@wenmai/cli",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "bin": { "wenmai": "./dist/main.js" },
+  "scripts": {
+    "build": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@wenmai/core": "*",
+    "@wenmai/engine": "*"
+  }
+}
