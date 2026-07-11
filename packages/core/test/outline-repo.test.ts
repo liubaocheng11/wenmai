@@ -65,4 +65,18 @@ describe('OutlineRepo', () => {
     const { outline } = seed();
     expect(() => outline.setSummary('missing', 'x')).toThrow(/scene not found/);
   });
+
+  it('recoverGenerating 把本项目的 generating 场景复位为 unwritten', () => {
+    const { outline, projectId } = seed();
+    const a = outline.addAct({ projectId, order: 1, title: '' });
+    const c = outline.addChapter({ actId: a.id, order: 1, title: '' });
+    const s1 = outline.addScene({ chapterId: c.id, order: 1, title: 's1', beat: '', characterIds: [], location: '', goal: '' });
+    const s2 = outline.addScene({ chapterId: c.id, order: 2, title: 's2', beat: '', characterIds: [], location: '', goal: '' });
+    outline.setStatus(s1.id, 'generating');
+    outline.setStatus(s2.id, 'written');
+
+    outline.recoverGenerating(projectId);
+    expect(outline.getScene(s1.id)!.status).toBe('unwritten');
+    expect(outline.getScene(s2.id)!.status).toBe('written'); // 不动已写的
+  });
 });

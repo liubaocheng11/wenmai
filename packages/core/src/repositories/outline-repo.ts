@@ -56,6 +56,18 @@ export class OutlineRepo {
     if (r.changes === 0) throw new Error(`scene not found: ${sceneId}`);
   }
 
+  /** 把本项目所有 generating 场景复位为 unwritten（用于断点续写恢复） */
+  recoverGenerating(projectId: string): void {
+    this.db
+      .prepare(
+        `UPDATE scenes SET status = 'unwritten'
+         WHERE status = 'generating' AND chapter_id IN (
+           SELECT c.id FROM chapters c JOIN acts a ON a.id = c.act_id WHERE a.project_id = ?
+         )`
+      )
+      .run(projectId);
+  }
+
   /** 一次性构建大纲树，各级按 ord 升序 */
   getTree(projectId: string): OutlineTree {
     const stmtActs = this.db.prepare(`SELECT * FROM acts WHERE project_id = ? ORDER BY ord`);
