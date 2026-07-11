@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import {
   openDb, ProjectRepo, OutlineRepo, ManuscriptStore,
 } from '@wenmai/core';
-import { WritingEngine, RunStateRepo, AnthropicLlmClient } from '@wenmai/engine';
+import { WritingEngine, RunStateRepo, AnthropicLlmClient, CommandRepo } from '@wenmai/engine';
 import {
   Ingestor, RuleClassifier, OllamaEmbedder, LanceVectorStore, RagRetriever,
 } from '@wenmai/rag';
@@ -42,6 +42,7 @@ function open(dataDir: string) {
     projects: new ProjectRepo(db),
     outline: new OutlineRepo(db),
     runState: new RunStateRepo(db),
+    commands: new CommandRepo(db),
     manuscript: new ManuscriptStore(join(dataDir, 'manuscript')),
   };
 }
@@ -131,7 +132,46 @@ async function main() {
     return;
   }
 
-  console.log('用法：wenmai <import-outline|ingest|write|status> --data <dir> [--file <path>] [--max N]');
+  if (cmd === 'steer') {
+    const ctx = open(dataDir);
+    const row = ctx.db.prepare(`SELECT id FROM projects ORDER BY created_at LIMIT 1`).get() as { id: string } | undefined;
+    if (!row) throw new Error('还没有项目，请先 import-outline');
+    if (args.directive) {
+      ctx.commands.enqueue(row.id, { source: 'cli', type: 'directive', payload: { text: args.directive } });
+      console.log(`已入队导向：${args.directive}`);
+    } else if (args.pause) {
+      ctx.commands.enqueue(row.id, { source: 'cli', type: 'pause', payload: {} });
+      console.log('已入队暂停指令（下次 write 生效）');
+    } else if (args.revise && args.instruction) {
+      ctx.commands.enqueue(row.id, { source: 'cli', type: 'revise', payload: { sceneId: args.revise, instruction: args.instruction } });
+      console.log(`已入队修订：场景 ${args.revise}`);
+    } else {
+      throw new Error('用法：steer --directive <文本> | --pause | --revise <sceneId> --instruction <文本>');
+    }
+    return;
+  }
+
+  if (cmd === 'revisions') {
+    if (!args.scene) throw new Error('缺少 --scene <sceneId>');
+    const ctx = open(dataDir);
+    const scene = ctx.outline.getScene(args.scene);
+    if (!scene) throw new Error(`场景不存在：${args.scene}`);
+    const revs = ctx.manuscript.listRevisions(scene.chapterId, scene.id);
+    console.log(revs.length ? `场景 ${scene.id} 的修订版：${revs.join('、')}` : `场景 ${scene.id} 暂无修订版`);
+    return;
+  }
+
+  if (cmd === 'promote') {
+    if (!args.scene || !args.rev) throw new Error('用法：promote --scene <sceneId> --rev <rev-N>');
+    const ctx = open(dataDir);
+    const scene = ctx.outline.getScene(args.scene);
+    if (!scene) throw new Error(`场景不存在：${args.scene}`);
+    ctx.manuscript.promoteRevision(scene.chapterId, scene.id, args.rev);
+    console.log(`已将 ${args.rev} 提升为场景 ${scene.id} 的正本`);
+    return;
+  }
+
+  console.log('用法：wenmai <import-outline|ingest|write|status|steer|revisions|promote> --data <dir> [选项...]');
 }
 
 main().catch((e) => { console.error(e instanceof Error ? e.message : e); process.exitCode = 1; });
