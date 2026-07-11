@@ -5,7 +5,8 @@ export type EngineEvent =
   | { type: 'directive_applied'; projectId: string; text: string }
   | { type: 'revised'; projectId: string; sceneId: string; revisionId: string }
   | { type: 'paused'; projectId: string }
-  | { type: 'run_finished'; projectId: string; scenesWritten: number };
+  | { type: 'run_finished'; projectId: string; scenesWritten: number }
+  | { type: 'error'; projectId: string; message: string };
 
 export type EngineEventListener = (e: EngineEvent) => void;
 
@@ -15,7 +16,7 @@ export class EventBus {
 
   /** 作为 EngineDeps.emit 传给引擎（已绑定 this） */
   emit = (e: EngineEvent): void => {
-    for (const fn of this.subs) fn(e);
+    for (const fn of [...this.subs]) fn(e);
   };
 
   subscribe(fn: EngineEventListener): () => void {

@@ -134,7 +134,11 @@ export class WritingEngine {
         commands.markConsumed(cmd.id);
       } else if (cmd.type === 'revise') {
         if (cmd.payload.sceneId && cmd.payload.instruction) {
-          await this.reviseScene(projectId, cmd.payload.sceneId, cmd.payload.instruction);
+          try {
+            await this.reviseScene(projectId, cmd.payload.sceneId, cmd.payload.instruction);
+          } catch (e) {
+            console.error(`[steer] revise 失败（场景 ${cmd.payload.sceneId}）：`, e instanceof Error ? e.message : e);
+          }
         } else {
           console.warn(`[steer] 跳过畸形 revise 指令 ${cmd.id}（缺 sceneId 或 instruction）`);
         }
@@ -168,12 +172,15 @@ export class WritingEngine {
         if (!r) break;
         scenesWritten += 1;
       }
+    } catch (e) {
+      this.fire({ type: 'error', projectId, message: e instanceof Error ? e.message : String(e) });
+      throw e;
     } finally {
       if (runState.get(projectId).status !== 'paused') {
         runState.setStatus(projectId, 'idle');
       }
+      this.fire({ type: 'run_finished', projectId, scenesWritten });
     }
-    this.fire({ type: 'run_finished', projectId, scenesWritten });
     return { scenesWritten };
   }
 }

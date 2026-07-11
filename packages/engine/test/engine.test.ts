@@ -192,6 +192,30 @@ describe('WritingEngine', () => {
     expect(t.outline.getScene(s.id)!.status).toBe('written');
   });
 
+  it('run 中 llm 抛错时发 error 与 run_finished 事件并抛出', async () => {
+    const t = setup(); cleanup.push(t.root);
+    t.outline.addScene({ chapterId: t.chapter.id, order: 1, title: 's1', beat: '', characterIds: [], location: '', goal: '' });
+    const events: any[] = [];
+    const engine = new WritingEngine({
+      db: t.db, projects: t.projects, outline: t.outline, manuscript: t.manuscript,
+      runState: t.runState, commands: t.commands,
+      llm: { async generate() { throw new Error('boom'); }, async summarize() { return ''; } },
+      emit: (e: any) => events.push(e),
+    });
+    await expect(engine.run(t.projectId)).rejects.toThrow('boom');
+    const types = events.map((e) => e.type);
+    expect(types).toContain('error');
+    expect(types).toContain('run_finished');
+  });
+
+  it('run 消费掉 sceneId 无效的 revise 指令（不死循环/不残留）', async () => {
+    const t = setup(); cleanup.push(t.root);
+    t.commands.enqueue(t.projectId, { source: 'cli', type: 'revise', payload: { sceneId: 'nope', instruction: 'x' } });
+    const summary = await t.engine.run(t.projectId);
+    expect(summary.scenesWritten).toBe(0);
+    expect(t.commands.listPending(t.projectId)).toHaveLength(0);
+  });
+
   it('run 发出 run_started/scene_started/scene_done/run_finished 事件', async () => {
     const t = setup(); cleanup.push(t.root);
     t.outline.addScene({ chapterId: t.chapter.id, order: 1, title: 's1', beat: '', characterIds: [], location: '', goal: '' });

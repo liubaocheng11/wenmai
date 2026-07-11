@@ -53,7 +53,7 @@ async function main() {
   const engine = new WritingEngine({ db, projects, outline, manuscript, runState, commands, llm: new AnthropicLlmClient(), retriever, emit: bus.emit });
   const controller = new WorkerController(engine, runState);
 
-  const server = createServer(async (req, res) => {
+  const handle = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     const url = new URL(req.url ?? '/', `http://localhost:${PORT}`);
     const pid = firstProjectId();
 
@@ -65,7 +65,8 @@ async function main() {
     if (req.method === 'POST' && url.pathname === '/start') {
       if (!pid) return json(res, 404, { error: '还没有项目' });
       const body = await readBody(req);
-      void controller.start(pid, body.maxScenes ? { maxScenes: Number(body.maxScenes) } : {});
+      void controller.start(pid, body.maxScenes ? { maxScenes: Number(body.maxScenes) } : {})
+        .catch((e) => console.error('[worker] run error:', e instanceof Error ? e.message : e));
       return json(res, 202, { accepted: true, running: controller.isRunning() });
     }
 
@@ -90,6 +91,13 @@ async function main() {
     }
 
     json(res, 404, { error: 'not found' });
+  };
+
+  const server = createServer((req, res) => {
+    handle(req, res).catch((e) => {
+      console.error('[worker] request error:', e instanceof Error ? e.message : e);
+      if (!res.headersSent) json(res, 500, { error: 'internal server error' });
+    });
   });
 
   server.listen(PORT, () => {
