@@ -67,7 +67,7 @@ wenmai/
   },
   "dependencies": {
     "@wenmai/core": "*",
-    "@lancedb/lancedb": "^0.24.0"
+    "@lancedb/lancedb": "^0.31.0"
   }
 }
 ```
@@ -115,7 +115,7 @@ export interface RetrievedChunk extends Chunk {
 - [ ] **Step 4: 安装依赖**
 
 Run: `cd /Users/liubaocheng/www/claude_dev/wenmai && npm install`
-Expected: 安装成功。`@lancedb/lancedb@^0.24.0` 是原生模块，有 darwin 预编译包。若该版本解析/编译失败，运行 `npm view @lancedb/lancedb version` 用最新可解析版本，并在报告说明；若原生编译在本机彻底失败，仍继续（`LanceVectorStore` 只做 tsc 校验、不在测试中实例化），但报告为 DONE_WITH_CONCERNS。
+Expected: 安装成功（本机已验证 0.31.0 可装，约 8s/109 包）。`@lancedb/lancedb` 是原生模块，有 darwin 预编译包。若该版本解析/编译失败，运行 `npm view @lancedb/lancedb version` 用最新可解析版本，并在报告说明；若原生编译在本机彻底失败，仍继续（`LanceVectorStore` 只做 tsc 校验、不在测试中实例化），但报告为 DONE_WITH_CONCERNS。
 
 - [ ] **Step 5: Commit**
 
