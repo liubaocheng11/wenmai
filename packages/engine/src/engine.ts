@@ -4,6 +4,7 @@ import type {
 import type { LlmClient } from './llm.js';
 import type { RunStateRepo } from './run-state.js';
 import type { SceneRetriever } from './retriever-port.js';
+import type { CommandRepo, Command } from './command.js';
 import { assembleSceneContext } from './context.js';
 
 export interface EngineDeps {
@@ -12,6 +13,8 @@ export interface EngineDeps {
   outline: OutlineRepo;
   manuscript: ManuscriptStore;
   runState: RunStateRepo;
+  /** 操舵指令队列 */
+  commands: CommandRepo;
   llm: LlmClient;
   /** 可选：RAG 检索端口。注入后，每个场景生成前拉取参考素材。 */
   retriever?: SceneRetriever;
@@ -64,6 +67,7 @@ export class WritingEngine {
       scene,
       priorSummaries: this.priorSummaries(projectId),
       references,
+      directives: this.deps.runState.getDirectives(projectId),
     });
     const result = await llm.generate({ system: ctx.system, prompt: ctx.prompt });
 
@@ -76,6 +80,56 @@ export class WritingEngine {
     return { sceneId: scene.id, text: result.text };
   }
 
+  /** 对已写场景做定向修改：生成修订版并"两版并存"（不覆盖正本）。 */
+  async reviseScene(
+    projectId: string,
+    sceneId: string,
+    instruction: string
+  ): Promise<{ revisionId: string; text: string }> {
+    const { outline, projects, manuscript, runState, llm } = this.deps;
+    const scene = outline.getScene(sceneId);
+    if (!scene) throw new Error(`scene not found: ${sceneId}`);
+    const project = projects.get(projectId);
+    if (!project) throw new Error(`project not found: ${projectId}`);
+
+    const current = manuscript.read(scene.chapterId, sceneId) ?? '';
+    const ctx = assembleSceneContext({
+      project,
+      scene,
+      priorSummaries: this.priorSummaries(projectId),
+      directives: runState.getDirectives(projectId),
+    });
+    const prompt =
+      `${ctx.prompt}\n\n【已有正文】\n${current}\n\n【修改要求】\n${instruction}\n\n` +
+      '请基于修改要求重写这一场景的正文（只输出正文）。';
+    const result = await llm.generate({ system: ctx.system, prompt });
+    const revisionId = manuscript.writeRevision(scene.chapterId, sceneId, result.text);
+    runState.recordScene(projectId, result.usage);
+    return { revisionId, text: result.text };
+  }
+
+  /** 消费本项目全部 pending 指令。返回 true 表示应停止循环（遇 pause）。 */
+  private async drainCommands(projectId: string): Promise<boolean> {
+    const { commands, runState } = this.deps;
+    let cmd: Command | undefined;
+    while ((cmd = commands.nextPending(projectId))) {
+      if (cmd.type === 'directive') {
+        if (cmd.payload.text) runState.addDirective(projectId, cmd.payload.text);
+        commands.markConsumed(cmd.id);
+      } else if (cmd.type === 'revise') {
+        if (cmd.payload.sceneId && cmd.payload.instruction) {
+          await this.reviseScene(projectId, cmd.payload.sceneId, cmd.payload.instruction);
+        }
+        commands.markConsumed(cmd.id);
+      } else if (cmd.type === 'pause') {
+        commands.markConsumed(cmd.id);
+        runState.setStatus(projectId, 'paused');
+        return true;
+      }
+    }
+    return false;
+  }
+
   /** 循环写场景，直到没有未写场景或达到 maxScenes */
   async run(projectId: string, opts: RunOptions = {}): Promise<RunSummary> {
     const { runState } = this.deps;
@@ -84,12 +138,16 @@ export class WritingEngine {
     let scenesWritten = 0;
     try {
       while (opts.maxScenes === undefined || scenesWritten < opts.maxScenes) {
+        const stop = await this.drainCommands(projectId);
+        if (stop) break;
         const r = await this.writeNextScene(projectId);
         if (!r) break;
         scenesWritten += 1;
       }
     } finally {
-      runState.setStatus(projectId, 'idle');
+      if (runState.get(projectId).status !== 'paused') {
+        runState.setStatus(projectId, 'idle');
+      }
     }
     return { scenesWritten };
   }

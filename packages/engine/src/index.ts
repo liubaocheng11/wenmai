@@ -8,3 +8,5 @@ export type { AnthropicClientConfig } from './anthropic-client.js';
 export { WritingEngine } from './engine.js';
 export type { EngineDeps, RunOptions, RunSummary } from './engine.js';
 export type { SceneRetriever } from './retriever-port.js';
+export { CommandRepo } from './command.js';
+export type { Command, CommandType, CommandPayload, NewCommand } from './command.js';

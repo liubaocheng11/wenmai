@@ -7,6 +7,7 @@ import {
 } from '@wenmai/core';
 import type { LlmClient } from '../src/llm.js';
 import { RunStateRepo } from '../src/run-state.js';
+import { CommandRepo } from '../src/command.js';
 import { WritingEngine } from '../src/engine.js';
 
 class FakeLlmClient implements LlmClient {
@@ -25,14 +26,15 @@ function setup() {
   const projects = new ProjectRepo(db);
   const outline = new OutlineRepo(db);
   const runState = new RunStateRepo(db);
+  const commands = new CommandRepo(db);
   const root = mkdtempSync(join(tmpdir(), 'wenmai-eng-'));
   const manuscript = new ManuscriptStore(root);
   const llm = new FakeLlmClient();
-  const engine = new WritingEngine({ db, projects, outline, manuscript, runState, llm });
+  const engine = new WritingEngine({ db, projects, outline, manuscript, runState, commands, llm });
   const projectId = projects.create({ title: 'T', genre: '', tone: '', pov: '', targetWords: 0 }).id;
   const act = outline.addAct({ projectId, order: 1, title: '' });
   const chapter = outline.addChapter({ actId: act.id, order: 1, title: '' });
-  return { db, projects, outline, runState, manuscript, root, llm, engine, projectId, chapter };
+  return { db, projects, outline, runState, commands, manuscript, root, llm, engine, projectId, chapter };
 }
 
 let cleanup: string[] = [];
@@ -94,6 +96,7 @@ describe('WritingEngine', () => {
     // 用一个必抛错的 llm 替换引擎依赖
     const boomEngine = new WritingEngine({
       db: t.db, projects: t.projects, outline: t.outline, manuscript: t.manuscript, runState: t.runState,
+      commands: t.commands,
       llm: {
         async generate() { throw new Error('boom'); },
         async summarize() { return ''; },
@@ -108,10 +111,56 @@ describe('WritingEngine', () => {
     t.outline.addScene({ chapterId: t.chapter.id, order: 1, title: 's1', beat: '离别', characterIds: [], location: '', goal: '' });
     const withRetriever = new WritingEngine({
       db: t.db, projects: t.projects, outline: t.outline, manuscript: t.manuscript, runState: t.runState,
+      commands: t.commands,
       llm: t.llm,
       retriever: { async retrieve() { return '【参考素材】\n短句。冷峻。'; } },
     });
     await withRetriever.writeNextScene(t.projectId);
     expect(t.llm.generateCalls[0]).toContain('【参考素材】');
+  });
+
+  it('run 前排空 directive 指令，后续场景带上导向', async () => {
+    const t = setup(); cleanup.push(t.root);
+    t.outline.addScene({ chapterId: t.chapter.id, order: 1, title: 's1', beat: '', characterIds: [], location: '', goal: '' });
+    t.commands.enqueue(t.projectId, { source: 'cli', type: 'directive', payload: { text: '整体基调转暗' } });
+
+    await t.engine.run(t.projectId);
+    expect(t.llm.generateCalls[0]).toContain('整体基调转暗');
+    expect(t.runState.getDirectives(t.projectId)).toEqual(['整体基调转暗']);
+    expect(t.commands.listPending(t.projectId)).toHaveLength(0);
+  });
+
+  it('run 遇 pause 指令置 paused 并停循环（不写场景）', async () => {
+    const t = setup(); cleanup.push(t.root);
+    t.outline.addScene({ chapterId: t.chapter.id, order: 1, title: 's1', beat: '', characterIds: [], location: '', goal: '' });
+    t.commands.enqueue(t.projectId, { source: 'cli', type: 'pause', payload: {} });
+
+    const summary = await t.engine.run(t.projectId);
+    expect(summary.scenesWritten).toBe(0);
+    expect(t.runState.get(t.projectId).status).toBe('paused');
+    expect(t.outline.nextUnwrittenScene(t.projectId)?.title).toBe('s1');
+  });
+
+  it('reviseScene 生成修订版且不覆盖正本，两版并存', async () => {
+    const t = setup(); cleanup.push(t.root);
+    const s = t.outline.addScene({ chapterId: t.chapter.id, order: 1, title: 's1', beat: '', characterIds: [], location: '', goal: '' });
+    await t.engine.writeNextScene(t.projectId);
+    const before = t.manuscript.read(t.chapter.id, s.id);
+
+    const rev = await t.engine.reviseScene(t.projectId, s.id, '加一段冲突');
+    expect(rev.revisionId).toBe('rev-1');
+    expect(t.manuscript.read(t.chapter.id, s.id)).toBe(before);
+    expect(t.manuscript.readRevision(t.chapter.id, s.id, 'rev-1')).toBe(rev.text);
+    expect(t.llm.generateCalls[1]).toContain('加一段冲突');
+  });
+
+  it('run 排空 revise 指令→产出修订版', async () => {
+    const t = setup(); cleanup.push(t.root);
+    const s = t.outline.addScene({ chapterId: t.chapter.id, order: 1, title: 's1', beat: '', characterIds: [], location: '', goal: '' });
+    await t.engine.run(t.projectId);
+    t.commands.enqueue(t.projectId, { source: 'cli', type: 'revise', payload: { sceneId: s.id, instruction: '改结尾' } });
+    await t.engine.run(t.projectId);
+    expect(t.manuscript.listRevisions(t.chapter.id, s.id)).toEqual(['rev-1']);
+    expect(t.commands.listPending(t.projectId)).toHaveLength(0);
   });
 });
