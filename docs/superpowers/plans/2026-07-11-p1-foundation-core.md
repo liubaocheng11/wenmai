@@ -2,11 +2,11 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** 搭好 wenmai 的 pnpm monorepo 地基，并实现 `packages/core`：领域模型 + SQLite 元数据仓库 + 文件系统正文存储，使得可以创建项目、维护大纲树（幕-章-场景）、读写场景正文并查询下一个未写场景。
+**Goal:** 搭好 wenmai 的 npm monorepo 地基，并实现 `packages/core`：领域模型 + SQLite 元数据仓库 + 文件系统正文存储，使得可以创建项目、维护大纲树（幕-章-场景）、读写场景正文并查询下一个未写场景。
 
-**Architecture:** TypeScript + pnpm workspaces monorepo。`packages/core` 用 better-sqlite3 存元数据（projects/acts/chapters/scenes），正文以 markdown 文件落盘（`ManuscriptStore`）。仓库类（Repo）封装 SQL，行用 snake_case、领域对象用 camelCase，中间用 mapper 转换。测试用 vitest + 内存 SQLite（`:memory:`）。
+**Architecture:** TypeScript + npm workspaces monorepo。`packages/core` 用 better-sqlite3 存元数据（projects/acts/chapters/scenes），正文以 markdown 文件落盘（`ManuscriptStore`）。仓库类（Repo）封装 SQL，行用 snake_case、领域对象用 camelCase，中间用 mapper 转换。测试用 vitest + 内存 SQLite（`:memory:`）。
 
-**Tech Stack:** TypeScript (NodeNext ESM), pnpm workspaces, better-sqlite3, vitest, tsx。
+**Tech Stack:** TypeScript (NodeNext ESM), npm workspaces, better-sqlite3, vitest, tsx。
 
 ---
 
@@ -14,8 +14,7 @@
 
 ```
 wenmai/
-  package.json                      # 根：workspaces + 脚本
-  pnpm-workspace.yaml
+  package.json                      # 根：workspaces 字段 + 脚本
   tsconfig.base.json                # 共享编译配置
   vitest.config.ts                  # 根 vitest 配置（覆盖所有包）
   .gitignore
@@ -45,24 +44,25 @@ wenmai/
 
 **Files:**
 - Create: `package.json`
-- Create: `pnpm-workspace.yaml`
 - Create: `tsconfig.base.json`
 - Create: `vitest.config.ts`
 - Create: `.gitignore`
 
-- [ ] **Step 1: 写根 `package.json`**
+- [ ] **Step 1: 写根 `package.json`（npm workspaces 声明在 `workspaces` 字段）**
 
 ```json
 {
   "name": "wenmai",
   "private": true,
   "type": "module",
-  "packageManager": "pnpm@9.0.0",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc -b --noEmit || pnpm -r exec tsc --noEmit",
-    "build": "pnpm -r run build"
+    "build": "npm run build --workspaces --if-present"
   },
   "devDependencies": {
     "typescript": "^5.5.0",
@@ -73,15 +73,7 @@ wenmai/
 }
 ```
 
-- [ ] **Step 2: 写 `pnpm-workspace.yaml`**
-
-```yaml
-packages:
-  - "packages/*"
-  - "apps/*"
-```
-
-- [ ] **Step 3: 写 `tsconfig.base.json`**
+- [ ] **Step 2: 写 `tsconfig.base.json`**
 
 ```json
 {
@@ -100,7 +92,7 @@ packages:
 }
 ```
 
-- [ ] **Step 4: 写 `vitest.config.ts`**
+- [ ] **Step 3: 写 `vitest.config.ts`**
 
 ```ts
 import { defineConfig } from 'vitest/config';
@@ -113,7 +105,7 @@ export default defineConfig({
 });
 ```
 
-- [ ] **Step 5: 写 `.gitignore`**
+- [ ] **Step 4: 写 `.gitignore`**
 
 ```gitignore
 node_modules/
@@ -128,17 +120,17 @@ data/
 .env.local
 ```
 
-- [ ] **Step 6: 安装依赖**
+- [ ] **Step 5: 安装依赖**
 
-Run: `cd /Users/liubaocheng/www/claude_dev/wenmai && pnpm install`
-Expected: 安装成功，生成 `pnpm-lock.yaml` 和 `node_modules/`。
+Run: `cd /Users/liubaocheng/www/claude_dev/wenmai && npm install`
+Expected: 安装成功，生成 `package-lock.json` 和 `node_modules/`。
 
-- [ ] **Step 7: Commit**
+- [ ] **Step 6: Commit**
 
 ```bash
 cd /Users/liubaocheng/www/claude_dev/wenmai
-git add package.json pnpm-workspace.yaml tsconfig.base.json vitest.config.ts .gitignore pnpm-lock.yaml
-git commit -m "chore: monorepo 脚手架 (pnpm workspaces + vitest + ts)"
+git add package.json tsconfig.base.json vitest.config.ts .gitignore package-lock.json
+git commit -m "chore: monorepo 脚手架 (npm workspaces + vitest + ts)"
 ```
 
 ---
@@ -250,14 +242,14 @@ export * from './types.js';
 
 - [ ] **Step 5: 安装 core 依赖**
 
-Run: `cd /Users/liubaocheng/www/claude_dev/wenmai && pnpm install`
+Run: `cd /Users/liubaocheng/www/claude_dev/wenmai && npm install`
 Expected: `@wenmai/core` 的 better-sqlite3 被安装（会编译原生模块，需几秒）。
 
 - [ ] **Step 6: Commit**
 
 ```bash
 cd /Users/liubaocheng/www/claude_dev/wenmai
-git add packages/core/package.json packages/core/tsconfig.json packages/core/src/types.ts packages/core/src/index.ts pnpm-lock.yaml
+git add packages/core/package.json packages/core/tsconfig.json packages/core/src/types.ts packages/core/src/index.ts package-lock.json
 git commit -m "feat(core): 包骨架与领域类型"
 ```
 
@@ -290,7 +282,7 @@ describe('openDb', () => {
 
 - [ ] **Step 2: 运行测试确认失败**
 
-Run: `cd /Users/liubaocheng/www/claude_dev/wenmai && pnpm vitest run packages/core/test/db.test.ts`
+Run: `cd /Users/liubaocheng/www/claude_dev/wenmai && npx vitest run packages/core/test/db.test.ts`
 Expected: FAIL —「Cannot find module '../src/db.js'」。
 
 - [ ] **Step 3: 写 `packages/core/src/db.ts`**
@@ -351,7 +343,7 @@ export function openDb(path = ':memory:'): DB {
 
 - [ ] **Step 4: 运行测试确认通过**
 
-Run: `cd /Users/liubaocheng/www/claude_dev/wenmai && pnpm vitest run packages/core/test/db.test.ts`
+Run: `cd /Users/liubaocheng/www/claude_dev/wenmai && npx vitest run packages/core/test/db.test.ts`
 Expected: PASS（1 passed）。
 
 - [ ] **Step 5: Commit**
@@ -406,7 +398,7 @@ describe('scene mappers', () => {
 
 - [ ] **Step 2: 运行测试确认失败**
 
-Run: `cd /Users/liubaocheng/www/claude_dev/wenmai && pnpm vitest run packages/core/test/mappers.test.ts`
+Run: `cd /Users/liubaocheng/www/claude_dev/wenmai && npx vitest run packages/core/test/mappers.test.ts`
 Expected: FAIL —「Cannot find module '../src/mappers.js'」。
 
 - [ ] **Step 3: 写 `packages/core/src/mappers.ts`**
@@ -449,7 +441,7 @@ export function sceneToRow(s: Scene) {
 
 - [ ] **Step 4: 运行测试确认通过**
 
-Run: `cd /Users/liubaocheng/www/claude_dev/wenmai && pnpm vitest run packages/core/test/mappers.test.ts`
+Run: `cd /Users/liubaocheng/www/claude_dev/wenmai && npx vitest run packages/core/test/mappers.test.ts`
 Expected: PASS（2 passed）。
 
 - [ ] **Step 5: Commit**
@@ -503,7 +495,7 @@ describe('ProjectRepo', () => {
 
 - [ ] **Step 2: 运行测试确认失败**
 
-Run: `cd /Users/liubaocheng/www/claude_dev/wenmai && pnpm vitest run packages/core/test/project-repo.test.ts`
+Run: `cd /Users/liubaocheng/www/claude_dev/wenmai && npx vitest run packages/core/test/project-repo.test.ts`
 Expected: FAIL —「Cannot find module '../src/repositories/project-repo.js'」。
 
 - [ ] **Step 3: 写 `packages/core/src/repositories/project-repo.ts`**
@@ -558,7 +550,7 @@ export class ProjectRepo {
 
 - [ ] **Step 4: 运行测试确认通过**
 
-Run: `cd /Users/liubaocheng/www/claude_dev/wenmai && pnpm vitest run packages/core/test/project-repo.test.ts`
+Run: `cd /Users/liubaocheng/www/claude_dev/wenmai && npx vitest run packages/core/test/project-repo.test.ts`
 Expected: PASS（3 passed）。
 
 - [ ] **Step 5: Commit**
@@ -642,7 +634,7 @@ describe('OutlineRepo', () => {
 
 - [ ] **Step 2: 运行测试确认失败**
 
-Run: `cd /Users/liubaocheng/www/claude_dev/wenmai && pnpm vitest run packages/core/test/outline-repo.test.ts`
+Run: `cd /Users/liubaocheng/www/claude_dev/wenmai && npx vitest run packages/core/test/outline-repo.test.ts`
 Expected: FAIL —「Cannot find module '../src/repositories/outline-repo.js'」。
 
 - [ ] **Step 3: 写 `packages/core/src/repositories/outline-repo.ts`**
@@ -749,7 +741,7 @@ export class OutlineRepo {
 
 - [ ] **Step 4: 运行测试确认通过**
 
-Run: `cd /Users/liubaocheng/www/claude_dev/wenmai && pnpm vitest run packages/core/test/outline-repo.test.ts`
+Run: `cd /Users/liubaocheng/www/claude_dev/wenmai && npx vitest run packages/core/test/outline-repo.test.ts`
 Expected: PASS（4 passed）。
 
 - [ ] **Step 5: Commit**
@@ -809,7 +801,7 @@ describe('ManuscriptStore', () => {
 
 - [ ] **Step 2: 运行测试确认失败**
 
-Run: `cd /Users/liubaocheng/www/claude_dev/wenmai && pnpm vitest run packages/core/test/manuscript-store.test.ts`
+Run: `cd /Users/liubaocheng/www/claude_dev/wenmai && npx vitest run packages/core/test/manuscript-store.test.ts`
 Expected: FAIL —「Cannot find module '../src/manuscript-store.js'」。
 
 - [ ] **Step 3: 写 `packages/core/src/manuscript-store.ts`**
@@ -841,7 +833,7 @@ export class ManuscriptStore {
 
 - [ ] **Step 4: 运行测试确认通过**
 
-Run: `cd /Users/liubaocheng/www/claude_dev/wenmai && pnpm vitest run packages/core/test/manuscript-store.test.ts`
+Run: `cd /Users/liubaocheng/www/claude_dev/wenmai && npx vitest run packages/core/test/manuscript-store.test.ts`
 Expected: PASS（4 passed）。
 
 - [ ] **Step 5: Commit**
@@ -872,17 +864,17 @@ export { ManuscriptStore } from './manuscript-store.js';
 
 - [ ] **Step 2: 运行全部测试**
 
-Run: `cd /Users/liubaocheng/www/claude_dev/wenmai && pnpm test`
+Run: `cd /Users/liubaocheng/www/claude_dev/wenmai && npm test`
 Expected: 所有测试 PASS（db + mappers + project-repo + outline-repo + manuscript-store）。
 
 - [ ] **Step 3: 类型检查**
 
-Run: `cd /Users/liubaocheng/www/claude_dev/wenmai && pnpm -C packages/core exec tsc --noEmit`
+Run: `cd /Users/liubaocheng/www/claude_dev/wenmai && npx tsc --noEmit -p packages/core/tsconfig.json`
 Expected: 无类型错误。
 
 - [ ] **Step 4: 构建 core**
 
-Run: `cd /Users/liubaocheng/www/claude_dev/wenmai && pnpm -C packages/core run build`
+Run: `cd /Users/liubaocheng/www/claude_dev/wenmai && npm run build --workspace @wenmai/core`
 Expected: 生成 `packages/core/dist/`，无错误。
 
 - [ ] **Step 5: Commit**
@@ -897,9 +889,9 @@ git commit -m "feat(core): 公开导出并通过 test + tsc + build"
 
 ## 验收标准（P1 完成的定义）
 
-- `pnpm test` 全绿：db / mappers / ProjectRepo / OutlineRepo / ManuscriptStore。
-- `pnpm -C packages/core exec tsc --noEmit` 无错误。
-- `pnpm -C packages/core run build` 产出 `dist/`。
+- `npm test` 全绿：db / mappers / ProjectRepo / OutlineRepo / ManuscriptStore。
+- `npx tsc --noEmit -p packages/core/tsconfig.json` 无错误。
+- `npm run build --workspace @wenmai/core` 产出 `dist/`。
 - 可通过 `@wenmai/core` 导入：`openDb / ProjectRepo / OutlineRepo / ManuscriptStore` 及全部类型。
 - 能力：创建项目 → 建幕/章/场景大纲树 → 查询 `nextUnwrittenScene` → 写读场景正文 → 标记状态/写摘要。这是 P2 写作引擎的存储底座。
 
