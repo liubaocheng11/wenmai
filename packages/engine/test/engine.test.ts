@@ -102,4 +102,16 @@ describe('WritingEngine', () => {
     await expect(boomEngine.run(t.projectId)).rejects.toThrow('boom');
     expect(t.runState.get(t.projectId).status).toBe('idle');
   });
+
+  it('注入 retriever 时把参考文本带进生成 prompt', async () => {
+    const t = setup(); cleanup.push(t.root);
+    t.outline.addScene({ chapterId: t.chapter.id, order: 1, title: 's1', beat: '离别', characterIds: [], location: '', goal: '' });
+    const withRetriever = new WritingEngine({
+      db: t.db, projects: t.projects, outline: t.outline, manuscript: t.manuscript, runState: t.runState,
+      llm: t.llm,
+      retriever: { async retrieve() { return '【参考素材】\n短句。冷峻。'; } },
+    });
+    await withRetriever.writeNextScene(t.projectId);
+    expect(t.llm.generateCalls[0]).toContain('【参考素材】');
+  });
 });

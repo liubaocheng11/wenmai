@@ -7,3 +7,4 @@ export { AnthropicLlmClient } from './anthropic-client.js';
 export type { AnthropicClientConfig } from './anthropic-client.js';
 export { WritingEngine } from './engine.js';
 export type { EngineDeps, RunOptions, RunSummary } from './engine.js';
+export type { SceneRetriever } from './retriever-port.js';

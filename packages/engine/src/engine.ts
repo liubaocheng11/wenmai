@@ -3,6 +3,7 @@ import type {
 } from '@wenmai/core';
 import type { LlmClient } from './llm.js';
 import type { RunStateRepo } from './run-state.js';
+import type { SceneRetriever } from './retriever-port.js';
 import { assembleSceneContext } from './context.js';
 
 export interface EngineDeps {
@@ -12,6 +13,8 @@ export interface EngineDeps {
   manuscript: ManuscriptStore;
   runState: RunStateRepo;
   llm: LlmClient;
+  /** 可选：RAG 检索端口。注入后，每个场景生成前拉取参考素材。 */
+  retriever?: SceneRetriever;
 }
 
 export interface RunOptions {
@@ -28,13 +31,7 @@ export class WritingEngine {
 
   /** 把上次中断留下的 generating 场景复位为 unwritten */
   recover(projectId: string): void {
-    const { db } = this.deps;
-    db.prepare(
-      `UPDATE scenes SET status = 'unwritten'
-       WHERE status = 'generating' AND chapter_id IN (
-         SELECT c.id FROM chapters c JOIN acts a ON a.id = c.act_id WHERE a.project_id = ?
-       )`
-    ).run(projectId);
+    this.deps.outline.recoverGenerating(projectId);
   }
 
   /** 收集已写场景的摘要，按全局顺序（作为前情） */
@@ -59,10 +56,14 @@ export class WritingEngine {
 
     outline.setStatus(scene.id, 'generating');
 
+    const references = this.deps.retriever
+      ? await this.deps.retriever.retrieve(projectId, scene)
+      : undefined;
     const ctx = assembleSceneContext({
       project,
       scene,
       priorSummaries: this.priorSummaries(projectId),
+      references,
     });
     const result = await llm.generate({ system: ctx.system, prompt: ctx.prompt });
 

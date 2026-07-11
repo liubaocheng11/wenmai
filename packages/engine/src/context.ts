@@ -5,6 +5,8 @@ export interface SceneContextInput {
   scene: Scene;
   /** 已写场景的摘要，按全局顺序 */
   priorSummaries: string[];
+  /** RAG 检索到的参考文本（可选） */
+  references?: string;
 }
 
 export interface SceneContext {
@@ -36,6 +38,10 @@ export function assembleSceneContext(input: SceneContextInput): SceneContext {
   parts.push(`地点：${scene.location || '（未指定）'}`);
   parts.push(`涉及人物：${scene.characterIds.length ? scene.characterIds.join('、') : '（未指定）'}`);
   parts.push('');
+  if (input.references && input.references.trim().length > 0) {
+    parts.push(input.references.trim());
+    parts.push('');
+  }
   parts.push('请写出这一场景的正文。');
 
   return { system, prompt: parts.join('\n') };

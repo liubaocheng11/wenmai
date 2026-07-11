@@ -45,4 +45,17 @@ describe('assembleSceneContext', () => {
     const { prompt } = assembleSceneContext({ project, scene, priorSummaries: [] });
     expect(prompt).not.toContain('【前情提要】');
   });
+
+  it('传入 references 时 prompt 追加参考段', () => {
+    const { prompt } = assembleSceneContext({
+      project, scene, priorSummaries: [], references: '【参考素材】\n【文风参考】\n  1. 短句。冷峻。',
+    });
+    expect(prompt).toContain('【参考素材】');
+    expect(prompt).toContain('冷峻');
+  });
+
+  it('references 为空串时不追加参考段', () => {
+    const { prompt } = assembleSceneContext({ project, scene, priorSummaries: [], references: '' });
+    expect(prompt).not.toContain('【参考素材】');
+  });
 });
