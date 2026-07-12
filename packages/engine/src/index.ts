@@ -14,3 +14,6 @@ export { EventBus } from './events.js';
 export type { EngineEvent, EngineEventListener } from './events.js';
 export { WorkerController } from './worker-controller.js';
 export type { ControllerStatus } from './worker-controller.js';
+export { OpenAiCompatLlmClient } from './openai-client.js';
+export type { OpenAiCompatConfig } from './openai-client.js';
+export { createLlmClient } from './llm-factory.js';
