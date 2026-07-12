@@ -1,3 +1,64 @@
+'use client';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { OutlineTree, SceneDTO, StatusDTO, EngineEventDTO } from '@/lib/types';
+import { api, subscribeEvents } from '@/lib/api';
+import { SceneTree } from '@/components/SceneTree';
+import { Editor } from '@/components/Editor';
+import { AiPanel } from '@/components/AiPanel';
+
 export default function Page() {
-  return <main className="p-8 text-lg">文脉写作台（骨架就绪，UI 见后续任务）</main>;
+  const [tree, setTree] = useState<OutlineTree | null>(null);
+  const [status, setStatus] = useState<StatusDTO | null>(null);
+  const [selected, setSelected] = useState<SceneDTO | null>(null);
+  const [sceneText, setSceneText] = useState('');
+  const [events, setEvents] = useState<EngineEventDTO[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const selectedRef = useRef<string | null>(null);
+
+  const refreshOutline = useCallback(async () => {
+    try { setTree(await api.outline()); } catch (e) { setError(String(e)); }
+  }, []);
+  const refreshStatus = useCallback(async () => {
+    try { setStatus(await api.status()); } catch { /* worker 未起 */ }
+  }, []);
+  const loadScene = useCallback(async (s: SceneDTO) => {
+    setSelected(s); selectedRef.current = s.id;
+    try { const r = await api.scene(s.id); setSceneText(r.text); setSelected(r.scene); }
+    catch (e) { setError(String(e)); }
+  }, []);
+  const reloadSelected = useCallback(async () => {
+    const id = selectedRef.current; if (!id) return;
+    try { const r = await api.scene(id); setSceneText(r.text); setSelected(r.scene); } catch { /* ignore */ }
+  }, []);
+
+  useEffect(() => {
+    void refreshOutline(); void refreshStatus();
+    const off = subscribeEvents((e) => {
+      setEvents((prev) => [...prev.slice(-200), e]);
+      if (e.type === 'scene_done' || e.type === 'run_finished' || e.type === 'revised' || e.type === 'paused') {
+        void refreshOutline(); void refreshStatus();
+        if (e.type === 'scene_done' && e.sceneId === selectedRef.current) void reloadSelected();
+      }
+      if (e.type === 'scene_started' && e.sceneId === selectedRef.current) void reloadSelected();
+    });
+    const t = setInterval(refreshStatus, 5000);
+    return () => { off(); clearInterval(t); };
+  }, [refreshOutline, refreshStatus, reloadSelected]);
+
+  return (
+    <main className="grid h-screen" style={{ gridTemplateColumns: '260px 1fr 340px' }}>
+      <aside className="border-r border-white/10 min-h-0">
+        <div className="px-3 py-2 text-sm font-semibold text-gray-200 border-b border-white/10">场景</div>
+        <SceneTree tree={tree} selectedId={selected?.id ?? null} onSelect={loadScene} />
+      </aside>
+      <section className="min-h-0">
+        {error && <div className="bg-red-900/40 text-red-200 text-xs px-4 py-1">{error}</div>}
+        <Editor scene={selected} text={sceneText} onSaved={reloadSelected} />
+      </section>
+      <aside className="border-l border-white/10 min-h-0">
+        <AiPanel status={status} events={events} selected={selected}
+          onChanged={() => { void refreshOutline(); void refreshStatus(); void reloadSelected(); }} />
+      </aside>
+    </main>
+  );
 }
