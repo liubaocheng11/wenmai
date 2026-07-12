@@ -131,6 +131,26 @@ npx tsx apps/cli/src/main.ts promote  --data ./data --scene <sceneId> --rev rev-
 | `WENMAI_WORKER_URL` | `http://localhost:4319` | bridge/web 指向的 worker 地址。 |
 | `NEXT_PUBLIC_WORKER_URL` | `http://localhost:4319` | 网页指向的 worker 地址。 |
 
+### 换模型 / 换 provider（DeepSeek 等）
+
+默认用 Claude（`WENMAI_PROVIDER=anthropic`）。若 Anthropic 在你所在地区被限制（写作报 403 `Request not allowed`），切到任意 **OpenAI 兼容** provider（DeepSeek / Kimi / Qwen / 本地）：
+
+| 变量 | 说明 |
+|---|---|
+| `WENMAI_PROVIDER` | `anthropic`（默认）｜ `openai` ｜ `deepseek` |
+| `WENMAI_OPENAI_BASE_URL` | OpenAI 兼容端点，默认 `https://api.deepseek.com` |
+| `WENMAI_OPENAI_API_KEY` | 该 provider 的 key |
+| `WENMAI_MODEL` | 模型名（DeepSeek: `deepseek-chat`；Claude: `claude-opus-4-8`） |
+| `WENMAI_SUMMARY_MODEL` | 摘要模型（缺省=主模型） |
+
+DeepSeek 示例（切过去后不再需要 `ANTHROPIC_API_KEY`）：
+```bash
+export WENMAI_PROVIDER=deepseek
+export WENMAI_OPENAI_API_KEY=sk-...       # DeepSeek 平台 key
+export WENMAI_MODEL=deepseek-chat
+bash scripts/run-all.sh
+```
+
 ---
 
 ## 开发

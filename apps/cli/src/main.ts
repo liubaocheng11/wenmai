@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import {
   openDb, ProjectRepo, OutlineRepo, ManuscriptStore,
 } from '@wenmai/core';
-import { WritingEngine, RunStateRepo, AnthropicLlmClient, CommandRepo } from '@wenmai/engine';
+import { WritingEngine, RunStateRepo, createLlmClient, CommandRepo } from '@wenmai/engine';
 import {
   Ingestor, RuleClassifier, OllamaEmbedder, LanceVectorStore, RagRetriever,
 } from '@wenmai/rag';
@@ -112,7 +112,7 @@ async function main() {
       retriever = undefined;
       console.log('（提示：RAG 检索不可用——Ollama 或向量库未就绪，将无参考素材直接写作）');
     }
-    const engine = new WritingEngine({ ...ctx, llm: new AnthropicLlmClient(), retriever });
+    const engine = new WritingEngine({ ...ctx, llm: createLlmClient(), retriever });
     const max = args.max ? Number(args.max) : undefined;
     console.log(`开始写作（项目 ${row.id}${max ? `，最多 ${max} 场景` : ''}）…`);
     const summary = await engine.run(row.id, { maxScenes: max });

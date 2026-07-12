@@ -3,7 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { openDb, ProjectRepo, OutlineRepo, ManuscriptStore } from '@wenmai/core';
 import {
-  WritingEngine, RunStateRepo, CommandRepo, AnthropicLlmClient, EventBus, WorkerController,
+  WritingEngine, RunStateRepo, CommandRepo, createLlmClient, EventBus, WorkerController,
   type CommandType, type CommandPayload,
 } from '@wenmai/engine';
 import { LanceVectorStore, RagRetriever, OllamaEmbedder, Ingestor, RuleClassifier } from '@wenmai/rag';
@@ -51,7 +51,7 @@ async function readBody(req: IncomingMessage): Promise<any> {
 
 async function main() {
   const retriever = await makeRetriever();
-  const engine = new WritingEngine({ db, projects, outline, manuscript, runState, commands, llm: new AnthropicLlmClient(), retriever, emit: bus.emit });
+  const engine = new WritingEngine({ db, projects, outline, manuscript, runState, commands, llm: createLlmClient(), retriever, emit: bus.emit });
   const controller = new WorkerController(engine, runState);
 
   const handle = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
