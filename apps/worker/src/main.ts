@@ -45,7 +45,8 @@ async function readBody(req: IncomingMessage): Promise<any> {
   const chunks: Buffer[] = [];
   for await (const c of req) chunks.push(c as Buffer);
   const raw = Buffer.concat(chunks).toString('utf8');
-  return raw ? JSON.parse(raw) : {};
+  if (!raw) return {};
+  try { return JSON.parse(raw); } catch { return {}; }
 }
 
 async function main() {
@@ -119,7 +120,11 @@ async function main() {
       const body = await readBody(req) as { sceneId?: string; revId?: string };
       const scene = body.sceneId ? outline.getScene(body.sceneId) : undefined;
       if (!scene || !body.revId) return json(res, 400, { error: '缺少 sceneId/revId 或场景不存在' });
-      manuscript.promoteRevision(scene.chapterId, scene.id, body.revId);
+      try {
+        manuscript.promoteRevision(scene.chapterId, scene.id, body.revId);
+      } catch (e) {
+        return json(res, 400, { error: e instanceof Error ? e.message : 'promote 失败' });
+      }
       return json(res, 200, { promoted: true });
     }
 

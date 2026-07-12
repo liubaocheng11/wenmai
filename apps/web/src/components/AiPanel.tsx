@@ -21,10 +21,11 @@ export function AiPanel({ status, events, selected, onChanged }: {
   const [directive, setDirective] = useState('');
   const [instruction, setInstruction] = useState('');
   const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
 
   async function run<T>(fn: () => Promise<T>) {
-    setBusy(true);
-    try { await fn(); onChanged(); } catch (e) { console.error(e); } finally { setBusy(false); }
+    setBusy(true); setErr(null);
+    try { await fn(); onChanged(); } catch (e) { setErr(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
   }
 
   return (
@@ -40,6 +41,8 @@ export function AiPanel({ status, events, selected, onChanged }: {
           <div className="text-xs text-sky-300 mt-1">活跃导向：{status.directives.join('；')}</div>
         )}
       </div>
+
+      {err && <div className="bg-red-900/40 text-red-200 text-xs px-4 py-1">{err}</div>}
 
       <div className="px-4 py-3 border-b border-white/10 space-y-2">
         <div className="flex gap-2">
