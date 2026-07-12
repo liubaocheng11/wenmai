@@ -1,0 +1,9 @@
+{ "project": { "title": "雨季来信", "genre": "文学", "tone": "克制、疏离", "pov": "第三人称有限", "targetWords": 60000 },
+  "acts": [
+    { "title": "第一幕 · 离岸", "chapters": [
+      { "title": "第一章 启程", "scenes": [
+        { "title": "码头", "beat": "离别：她送他上船，谁都没说出口的话", "location": "南方港口，黄昏", "goal": "以克制笔触交代两人分离与未言明的情感", "characterIds": ["林","陈"] },
+        { "title": "夜航", "beat": "独处与回忆：船舱里他翻出旧照片", "location": "夜行客轮舱内", "goal": "借物件闪回，铺陈两人过往" }
+      ] }
+    ] }
+  ] }
