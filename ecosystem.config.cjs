@@ -12,5 +12,15 @@ module.exports = {
       autorestart: true,
       max_restarts: 5,
     },
+    {
+      name: 'wenmai-feishu-bridge',
+      script: './apps/feishu-bridge/dist/main.js',
+      cwd: __dirname,
+      env: {
+        WENMAI_WORKER_URL: 'http://localhost:4319',
+      },
+      autorestart: true,
+      max_restarts: 5,
+    },
   ],
 };
